@@ -1,0 +1,141 @@
+import torch
+import torch.nn as nn
+import pandas as pd
+from pathlib import Path
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from neuralop.models import FNO
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+BASE_DIR = Path(__file__).resolve().parents[1]
+
+# ---------- Data loading ----------
+df = pd.read_csv(BASE_DIR / "data_out" / "luad_features_with_imaging.csv")
+
+# Feature columns: omics + imaging
+omics_cols = [c for c in df.columns if c.endswith("_expr")]
+imaging_cols = [
+    "tumor_volume_ml",
+    "tumor_longest_diam_mm",
+    "rad_firstorder_mean",
+    "rad_glcm_entropy",
+]
+
+feature_cols = omics_cols + imaging_cols
+
+X = df[feature_cols].values
+t_pfi = df["pfi_days"].values
+e_pfi = df["pfi_event"].values
+
+# Normalize time to [0,1]
+T_MAX = 2000.0
+t_norm = (t_pfi / T_MAX).clip(0.0, 1.0)
+
+# Standardize features
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+X_tr, X_val, t_tr, t_val, e_tr, e_val = train_test_split(
+    X_scaled, t_norm, e_pfi, test_size=0.2, random_state=42
+)
+
+# ---------- Model definition ----------
+class ParamFusionHead(nn.Module):
+    """Fusion MLP: omics + imaging -> context embedding."""
+    def __init__(self, in_dim, hidden_dim=128, context_dim=32):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(in_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, hidden_dim),
+            nn.ReLU(),
+        )
+        self.context = nn.Linear(hidden_dim, context_dim)
+
+    def forward(self, x):
+        h = self.net(x)
+        z = self.context(h)
+        return z
+
+N_STEPS = 64
+t_grid = torch.linspace(0.0, 1.0, steps=N_STEPS)[None, :, None]  # [1, T, 1]
+
+fusion = ParamFusionHead(in_dim=len(feature_cols), hidden_dim=128, context_dim=32).to(device)
+
+fno = FNO(
+    n_modes=(16,),
+    hidden_channels=64,
+    in_channels=1 + 32,
+    out_channels=1
+).to(device)
+
+optimizer = torch.optim.Adam(
+    list(fusion.parameters()) + list(fno.parameters()),
+    lr=1e-3
+)
+
+def make_batch(Xb, tb, eb):
+    Xb = torch.tensor(Xb, dtype=torch.float32, device=device)
+    tb = torch.tensor(tb, dtype=torch.float32, device=device)
+    eb = torch.tensor(eb, dtype=torch.float32, device=device)
+
+    z = fusion(Xb)  # [B, 32]
+    B = Xb.shape[0]
+    t_rep = t_grid.to(device).repeat(B, 1, 1)    # [B, T, 1]
+    z_rep = z[:, None, :].repeat(1, N_STEPS, 1)  # [B, T, 32]
+    fno_in = torch.cat([t_rep, z_rep], dim=-1)   # [B, T, 33]
+
+    return fno_in, tb, eb
+
+def survival_nll(h_seq, t, e):
+    B, T, _ = h_seq.shape
+    h = torch.sigmoid(h_seq.squeeze(-1))   # hazards in (0,1)
+    dt = 1.0 / T
+
+    idx = (t * (T - 1)).long().clamp(0, T - 1)
+
+    H = torch.cumsum(h * dt, dim=1)  # cumulative hazard [B, T]
+    H_t = H[torch.arange(B), idx]
+    h_t = h[torch.arange(B), idx]
+
+    loglik = e * (torch.log(h_t + 1e-8) - H_t) + (1 - e) * (-H_t)
+    return -loglik.mean()
+
+def train_epoch():
+    fusion.train(); fno.train()
+    fno_in, tb, eb = make_batch(X_tr, t_tr, e_tr)
+    h_seq = fno(fno_in)
+    loss = survival_nll(h_seq, tb, eb)
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+    return loss.item()
+
+def eval_epoch():
+    fusion.eval(); fno.eval()
+    with torch.no_grad():
+        fno_in, tb, eb = make_batch(X_val, t_val, e_val)
+        h_seq = fno(fno_in)
+        loss = survival_nll(h_seq, tb, eb)
+    return loss.item()
+
+for epoch in range(1, 51):
+    tr_loss = train_epoch()
+    if epoch % 5 == 0:
+        val_loss = eval_epoch()
+        print(f"Epoch {epoch:03d} | train NLL={tr_loss:.4f} | val NLL={val_loss:.4f}")
+
+# Save model + metadata
+out_dir = BASE_DIR / "data_out"
+out_dir.mkdir(exist_ok=True)
+torch.save({
+    "fusion_state_dict": fusion.state_dict(),
+    "fno_state_dict": fno.state_dict(),
+    "feature_cols": feature_cols,
+    "omics_cols": omics_cols,
+    "imaging_cols": imaging_cols,
+    "scaler_mean": scaler.mean_,
+    "scaler_scale": scaler.scale_,
+}, out_dir / "fno_survival_nsclc_omics_imaging.pt")
+
+print("Saved model to data_out/fno_survival_nsclc_omics_imaging.pt")

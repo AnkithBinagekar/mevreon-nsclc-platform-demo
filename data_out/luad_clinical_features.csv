@@ -1,0 +1,6 @@
+patient_id,primary_site,disease_type,gender,race,ethnicity,age_at_dx_days,age_at_dx_years,vital_status,days_to_death,days_to_last_follow_up,ajcc_pathologic_stage,ajcc_pathologic_t,ajcc_pathologic_n,ajcc_pathologic_m,tumor_grade,histology,tobacco_smoking_status,pack_years_smoked,tobacco_smoking_onset_year,tobacco_smoking_quit_year
+TCGA-38-4625,Bronchus and lung,Adenomas and Adenocarcinomas,female,white,not hispanic or latino,,66.0,Alive,,2973.0,Stage IB,T2a,N0,M0,,"Adenocarcinoma, NOS",Current Smoker,50.0,1952.0,
+TCGA-38-4626,Bronchus and lung,Adenomas and Adenocarcinomas,female,white,not hispanic or latino,,57.0,Alive,,3674.0,,T2b,N0,M0,,Not Reported,Current Smoker,40.0,1962.0,
+TCGA-50-5946,Bronchus and lung,Adenomas and Adenocarcinomas,male,white,not reported,,62.0,Alive,,1617.0,Stage IA,T1,N0,MX,,Adenocarcinoma with mixed subtypes,Current Reformed Smoker for < or = 15 yrs,,,2009.0
+TCGA-50-6590,Bronchus and lung,Adenomas and Adenocarcinomas,female,white,not hispanic or latino,,72.0,Dead,1288.0,1288.0,Stage IB,T2,N0,M0,,"Adenocarcinoma, NOS",Current Reformed Smoker for < or = 15 yrs,50.0,,2002.0
+TCGA-50-6592,Bronchus and lung,Adenomas and Adenocarcinomas,female,white,not hispanic or latino,,71.0,Dead,777.0,777.0,Stage IB,T2,N0,M0,,"Adenocarcinoma, NOS",Current Reformed Smoker for < or = 15 yrs,,,

@@ -1,0 +1,6 @@
+patient_id,tx_count_rows,tx_count_unique_types,tx_had_pharma,tx_had_radiation,tx_had_surgery,tx_intent_any,tx_types_any
+TCGA-38-4625,2,2,1,1,0,Adjuvant,pharma;radiation
+TCGA-38-4626,5,3,1,1,1,Adjuvant,pharma;radiation;surgery
+TCGA-50-5946,9,3,1,1,1,Adjuvant,pharma;radiation;surgery
+TCGA-50-6590,3,2,1,1,0,Adjuvant,pharma;radiation
+TCGA-50-6592,2,2,1,1,0,Adjuvant,pharma;radiation

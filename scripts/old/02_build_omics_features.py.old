@@ -1,0 +1,71 @@
+import pandas as pd
+import gzip
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+OMICS_DIR = BASE_DIR / "omics_tcga_luad"
+
+# Minimal example: pick a few well-known genes or markers.
+GENES_OF_INTEREST = [
+    "EGFR", "KRAS", "ALK", "STK11", "TP53",
+    "CD274",   # PD-L1
+    "MYC", "CDKN2A"
+]
+
+def parse_one_file(path: Path) -> dict:
+    """
+    Parse one STAR/FPKM file.
+    Assumes two columns: gene_id, expression_value (counts/FPKM/TPM).
+    Adjust 'sep' and column names if needed after inspecting one file.
+    """
+    # Many GDC outputs are tab-separated with gene_id\tvalue
+    ##with gzip.open(path, "rt") as f:
+    ##    df = pd.read_csv(f, sep="\t", header=None, names=["gene_id", "value"])
+
+    ##gene_map = df.set_index("gene_id")["value"]
+
+    df = pd.read_csv(path, sep="\t", comment="#")
+
+    # Take first two columns as (gene_id, value)
+    gene_col = df.columns[0]
+    value_col = df.columns[1]
+    gene_map = df.set_index(gene_col)[value_col]
+
+    def get_expression(gene):
+        # Some pipelines prefix gene symbol, others use Ensembl IDs.
+        # For demo, assume gene_id is SYMBOL; if not, adjust mapping here.
+        return float(gene_map.get(gene, 0.0))
+
+    features = {f"{gene_name}_expr": get_expression(gene_name) for gene_name in GENES_OF_INTEREST}
+
+    # GDC file names often contain TCGA sample ID at the front
+    sample_id = path.name.split(".")[0]
+    features["sample_id"] = sample_id
+    # TCGA barcodes: first 12 chars are patient ID
+    features["patient_id"] = sample_id[:12]
+    return features
+
+def main():
+    rows = []
+    for f in OMICS_DIR.glob("*.tsv"):
+        rows.append(parse_one_file(f))
+
+    expr_df = pd.DataFrame(rows)
+    # Aggregate to patient level (mean across multiple samples if present)
+    by_patient = (
+        expr_df
+        .groupby("patient_id")[[c for c in expr_df.columns if c.endswith("_expr")]]
+        .mean()
+        .reset_index()
+    )
+
+    # Join with PFS table
+    pfs_df = pd.read_csv(BASE_DIR / "data_out" / "luad_pfs.csv")
+    merged = by_patient.merge(pfs_df, on="patient_id", how="inner")
+
+    out_path = BASE_DIR / "data_out" / "luad_features.csv"
+    merged.to_csv(out_path, index=False)
+    print(f"Wrote {len(merged)} rows to {out_path}")
+
+if __name__ == "__main__":
+    main()

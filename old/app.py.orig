@@ -1,0 +1,195 @@
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn as nn
+import matplotlib.pyplot as plt
+import streamlit as st
+from pathlib import Path
+from neuralop.models import FNO
+
+# ----------------- Config -----------------
+BASE_DIR = Path(__file__).resolve().parent
+DATA_PATH = BASE_DIR / "data_out" / "luad_features_with_imaging.csv"
+MODEL_PATH = BASE_DIR / "data_out" / "fno_survival_nsclc_omics_imaging.pt"
+
+T_MAX = 2000.0   # days (same as training)
+N_STEPS = 64
+device = "cuda" if torch.cuda.is_available() else "cpu"
+
+# ----------------- Model definition -----------------
+class ParamFusionHead(nn.Module):
+    """Fusion MLP: omics + imaging -> context embedding."""
+    def __init__(self, in_dim, hidden_dim=128, context_dim=32):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(in_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, hidden_dim),
+            nn.ReLU(),
+        )
+        self.context = nn.Linear(hidden_dim, context_dim)
+
+    def forward(self, x):
+        h = self.net(x)
+        z = self.context(h)
+        return z
+
+@st.cache_resource
+def load_data_and_model():
+    # Load feature table
+    df = pd.read_csv(DATA_PATH)
+
+    # Load model state
+    state = torch.load(MODEL_PATH, map_location=device)
+    feature_cols = state["feature_cols"]
+    omics_cols = state.get("omics_cols", [c for c in feature_cols if c.endswith("_expr")])
+    imaging_cols = state.get("imaging_cols", [
+        "tumor_volume_ml",
+        "tumor_longest_diam_mm",
+        "rad_firstorder_mean",
+        "rad_glcm_entropy",
+    ])
+
+    fusion = ParamFusionHead(
+        in_dim=len(feature_cols),
+        hidden_dim=128,
+        context_dim=32
+    ).to(device)
+
+    fno = FNO(
+        n_modes=(16,),
+        hidden_channels=64,
+        in_channels=1 + 32,
+        out_channels=1
+    ).to(device)
+
+    fusion.load_state_dict(state["fusion_state_dict"])
+    fno.load_state_dict(state["fno_state_dict"])
+
+    scaler_mean = np.array(state["scaler_mean"], dtype=np.float32)
+    scaler_scale = np.array(state["scaler_scale"], dtype=np.float32)
+
+    # Global time grid (same for everyone)
+    t_grid = torch.linspace(0.0, 1.0, steps=N_STEPS)[None, :, None]  # [1,T,1]
+
+    # For risk band threshold, use median observed PFS in days
+    dataset_median_pfs = df["pfi_days"].median()
+
+    return (df, feature_cols, omics_cols, imaging_cols,
+            fusion, fno, scaler_mean, scaler_scale, t_grid, dataset_median_pfs)
+
+def predict_survival_for_row(row, feature_cols, fusion, fno,
+                             scaler_mean, scaler_scale, t_grid):
+    # Prepare features
+    x = row[feature_cols].values.astype(np.float32)
+    x = (x - scaler_mean) / (scaler_scale + 1e-8)
+    x_t = torch.tensor(x[None, :], dtype=torch.float32, device=device)  # [1,F]
+
+    with torch.no_grad():
+        z = fusion(x_t)                           # [1,32]
+        t_rep = t_grid.to(device).repeat(1, 1, 1) # [1,T,1]
+        z_rep = z[:, None, :].repeat(1, N_STEPS, 1)  # [1,T,32]
+        fno_in = torch.cat([t_rep, z_rep], dim=-1)   # [1,T,33]
+        h_seq = fno(fno_in)                          # [1,T,1]
+        h = torch.sigmoid(h_seq.squeeze(-1))         # [1,T] in (0,1)
+
+    h_np = h.cpu().numpy()[0]   # [T]
+    dt = 1.0 / N_STEPS
+    H = np.cumsum(h_np * dt)    # cumulative hazard
+    S = np.exp(-H)              # survival S(t)
+    t_axis_norm = np.linspace(0.0, 1.0, N_STEPS)
+    t_axis_days = t_axis_norm * T_MAX
+
+    # Predicted median survival (PFS) in days
+    # first time when S(t) <= 0.5
+    try:
+        median_idx = np.where(S <= 0.5)[0][0]
+        median_pred_days = t_axis_days[median_idx]
+    except IndexError:
+        median_pred_days = None  # no drop below 0.5 in horizon
+
+    return t_axis_days, S, h_np, median_pred_days
+
+# ----------------- Streamlit app -----------------
+def main():
+    (df, feature_cols, omics_cols, imaging_cols,
+     fusion, fno, scaler_mean, scaler_scale, t_grid, dataset_median_pfs) = load_data_and_model()
+
+    st.title("Mevreon NSCLC Twin – PFS Survival Demo (TCGA-LUAD)")
+
+    st.sidebar.header("Patient Selector")
+    patient_ids = sorted(df["patient_id"].unique())
+    patient_id = st.sidebar.selectbox("Choose a patient_id", patient_ids)
+
+    row = df[df["patient_id"] == patient_id].iloc[0]
+
+    # --- Imaging-derived features table ---
+    st.subheader("Imaging-derived features (CT radiomics)")
+    img_data = {col: [row[col]] for col in imaging_cols if col in row}
+    st.table(pd.DataFrame(img_data))
+
+    # --- Omics snapshot (optional quick view) ---
+    with st.expander("Show omics features snapshot"):
+        st.write(row[omics_cols].to_frame().T)
+
+    # --- Run model prediction ---
+    t_days, S_pfs, h_seq, median_pred_pfs = predict_survival_for_row(
+        row, feature_cols, fusion, fno, scaler_mean, scaler_scale, t_grid
+    )
+
+    # --- Observed PFS & OS from TCGA-CDR ---
+    obs_pfs_days = float(row["pfi_days"])
+    obs_pfs_event = int(row["pfi_event"])  # 1 = progression, 0 = censored
+    obs_os_days = float(row["os_days"])
+    obs_os_event = int(row["os_event"])
+
+    # --- Risk band (simple rule vs dataset median PFS) ---
+    if median_pred_pfs is None:
+        risk_label = "Low-risk (no median within 2000 days horizon)"
+    else:
+        if median_pred_pfs < dataset_median_pfs:
+            risk_label = "High-risk (predicted PFS shorter than cohort median)"
+        else:
+            risk_label = "Low-risk (predicted PFS longer than cohort median)"
+
+    st.subheader("Risk summary")
+    st.markdown(f"""
+**Patient:** `{patient_id}`  
+**Predicted median PFS:** `{median_pred_pfs:.1f} days` {"(approx)" if median_pred_pfs is not None else "(not reached)"}
+  
+**Observed PFS (PFI):** `{obs_pfs_days:.1f} days` ({'event' if obs_pfs_event==1 else 'censored'})  
+**Observed OS:** `{obs_os_days:.1f} days` ({'death' if obs_os_event==1 else 'censored'})  
+
+**Risk band:** :red[{risk_label}] if high-risk, otherwise :green[{risk_label}]
+""")
+
+    # --- Plot survival + observed PFS/OS markers ---
+    st.subheader("FNO-predicted PFS survival vs observed PFS / OS")
+
+    fig, ax = plt.subplots()
+    ax.plot(t_days, S_pfs, label="Predicted PFS survival S(t)")
+
+    # Mark observed PFS
+    if obs_pfs_days <= T_MAX:
+        ax.axvline(obs_pfs_days, color="orange", linestyle="--", label="Observed PFS (PFI)")
+    else:
+        ax.axvline(T_MAX, color="orange", linestyle="--", label="Observed PFS (clipped)")
+
+    # Mark observed OS
+    if obs_os_days <= T_MAX:
+        ax.axvline(obs_os_days, color="red", linestyle=":", label="Observed OS")
+    else:
+        ax.axvline(T_MAX, color="red", linestyle=":", label="Observed OS (clipped)")
+
+    ax.set_xlabel("Time (days)")
+    ax.set_ylabel("Survival probability S(t)")
+    ax.set_ylim(0.0, 1.05)
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+    st.pyplot(fig)
+
+    st.caption("Predicted curve is FNO-based PFS survival; OS lines are ground-truth TCGA-CDR endpoints (not model outputs).")
+
+if __name__ == "__main__":
+    main()
+

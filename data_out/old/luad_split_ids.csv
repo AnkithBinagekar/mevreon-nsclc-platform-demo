@@ -1,0 +1,6 @@
+patient_id,split
+TCGA-50-6592,train
+TCGA-50-5946,train
+TCGA-38-4625,train
+TCGA-50-6590,train
+TCGA-38-4626,val
