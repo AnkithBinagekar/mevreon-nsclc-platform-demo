@@ -3,42 +3,73 @@ import Plotly from 'plotly.js-dist-min';
 import { api } from '../api/client';
 import { useStore } from '../store/useStore';
 
+// Exact replica of the Streamlit median math logic
+const getMedian = (times, survivals) => {
+  const idx = survivals.findIndex(s => s <= 0.5);
+  if (idx === -1) return times[times.length - 1];
+  if (idx === 0) return times[0];
+  const t0 = times[idx - 1], t1 = times[idx];
+  const s0 = survivals[idx - 1], s1 = survivals[idx];
+  if (Math.abs(s1 - s0) < 1e-8) return t1;
+  return t0 + ((0.5 - s0) / (s1 - s0)) * (t1 - t0);
+};
+
 export default function SurvivalPlot() {
-  const { selectedPatients, overrides } = useStore();
+  const { selectedPatients, overrides, aiPredictions, setAiPredictions } = useStore();
   const plotRef = useRef(null); 
   const [activeCurveTab, setActiveCurveTab] = useState('PFS');
+  const [tableDetails, setTableDetails] = useState([]);
 
   useEffect(() => {
     if (selectedPatients.length === 0) return;
 
+    // Fetch BOTH the AI Predictions AND the actual Patient Clinical Data simultaneously
     const predictionReq = api.post('/predict/survival', { patient_ids: selectedPatients, overrides });
     const patientReqs = selectedPatients.map(id => api.get(`/patients/${id}`));
 
     Promise.all([predictionReq, ...patientReqs]).then(responses => {
         const predictions = responses[0].data.predictions;
         const patientDetails = responses.slice(1).map(r => r.data);
+        
+        // 1. Calculate the real medians using our math helper
+        predictions.forEach(p => {
+            p.median_pfs = getMedian(p.plot_data.pfs_time, p.plot_data.pfs_survival);
+            p.median_os = getMedian(p.plot_data.os_time, p.plot_data.os_survival);
+        });
+
+        // 2. Save to global state so the UI can update
+        setAiPredictions(predictions);
+        setTableDetails(patientDetails);
+
         const traces = [];
         
-        // Exact blue color from Streamlit screenshot
+        // Exact blue/orange/green/red color palette from Streamlit
         const colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728'];
 
+        // 3. Build the graph arrays
         predictions.forEach((p, index) => {
           const color = colors[index % colors.length];
           const details = patientDetails.find(d => d.patient_id === p.patient_id) || {};
-          const obsDays = activeCurveTab === 'PFS' ? (details.pfi_days || 2973) : (details.os_days || 4000);
           
+          // Switch data dynamically based on the Red Tab (PFS vs OS)
+          const obsDays = activeCurveTab === 'PFS' ? details.pfi_days : details.os_days;
+          const predMedian = activeCurveTab === 'PFS' ? p.median_pfs : p.median_os;
+          
+          // AI Prediction Line
           traces.push({
             x: activeCurveTab === 'PFS' ? p.plot_data.pfs_time : p.plot_data.os_time,
             y: activeCurveTab === 'PFS' ? p.plot_data.pfs_survival : p.plot_data.os_survival,
             type: 'scatter', mode: 'lines',
-            name: `${p.patient_id} (pred median=${activeCurveTab === 'PFS' ? '2000' : '4000'}d)`,
+            name: `${p.patient_id} (pred median=${predMedian ? Math.round(predMedian) : '...'}d)`,
             line: { color: color, width: 2 }
           });
 
+          // Observed Historical Markers
           if (obsDays) {
             traces.push({
               x: [obsDays], y: [1.0], 
               type: 'scatter', mode: 'markers',
+              name: `${p.patient_id} (obs)`,
               marker: { symbol: 'triangle-up', size: 10, color: '#ff7f0e' },
               showlegend: false
             });
@@ -51,6 +82,7 @@ export default function SurvivalPlot() {
           }
         });
 
+        // 4. Draw the Plotly canvas
         if (plotRef.current) {
           Plotly.newPlot(plotRef.current, traces, {
             paper_bgcolor: '#ffffff', // White background exactly like screenshot
@@ -63,7 +95,7 @@ export default function SurvivalPlot() {
             legend: { orientation: 'h', y: 0.05, x: 0.05, bgcolor: 'rgba(255,255,255,0.8)', bordercolor: '#ccc', borderwidth: 1 },
           }, { displayModeBar: false, responsive: true });
         }
-    });
+    }).catch(err => console.error("Error fetching AI predictions:", err));
   }, [selectedPatients, overrides, activeCurveTab]);
 
   if (selectedPatients.length === 0) return null;
@@ -77,7 +109,7 @@ export default function SurvivalPlot() {
         {['PFS', 'OS'].map(tab => (
           <button
             key={tab} onClick={() => setActiveCurveTab(tab)}
-            className={`pb-2 transition-colors ${activeCurveTab === tab ? 'text-red-500 border-b-2 border-red-500' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`pb-2 transition-colors ${activeCurveTab === tab ? 'text-[#ff4b4b] border-b-2 border-[#ff4b4b]' : 'text-slate-400 hover:text-slate-200'}`}
           >
             {tab}
           </button>
@@ -85,33 +117,58 @@ export default function SurvivalPlot() {
       </div>
 
       {/* The White Plotly Box */}
-      <div className="bg-white rounded p-1 mb-4 overflow-hidden border border-slate-600">
+      <div className="bg-white rounded p-1 mb-4 overflow-hidden border border-slate-600 shadow-xl">
         <div ref={plotRef} className="w-full h-[400px]"></div>
       </div>
 
       <p className="text-xs text-slate-400 mb-8">
-        Markers: dashed line = observed time. Circle = event, triangle = censored/unknown. Cohort median observed PFS = 1288 days.
+        Markers: dashed line = observed time. Circle = event, triangle = censored/unknown. Cohort median observed PFS ≈ 1288 days.
       </p>
 
-      {/* Talk Track Section */}
+      {/* Talk Track & Table Section */}
       <div className="mt-8">
         <h3 className="text-lg font-bold text-white mb-4">Patient comparison</h3>
-        <div className="border border-slate-700 rounded bg-[#1f2937] overflow-hidden mb-8">
-            <div className="flex text-xs text-slate-400 font-bold p-2 border-b border-slate-700 bg-[#111827]">
-                <span className="flex-1">patient_id</span>
-                <span className="w-16">split</span>
-                <span className="w-24 text-right">obs_pfs_days</span>
-                <span className="w-24 text-right">obs_pfs_event</span>
+        
+        <div className="border border-slate-700 rounded bg-[#111418] overflow-hidden mb-8">
+            <div className="overflow-x-auto custom-scrollbar">
+              <div className="flex min-w-max text-[11px] text-slate-400 font-bold p-2 border-b border-slate-700 bg-[#1e2329] gap-4">
+                  <span className="w-6 text-right">↓</span>
+                  <span className="w-24">patient_id</span>
+                  <span className="w-12">split</span>
+                  <span className="w-20 text-right">obs_pfs_days</span>
+                  <span className="w-24 text-right">obs_pfs_event</span>
+                  <span className="w-36 text-right">pred_median_pfs_days</span>
+                  <span className="w-20 text-right">obs_os_days</span>
+                  <span className="w-24 text-right">obs_os_event</span>
+                  <span className="w-36 text-right">pred_median_os_days</span>
+                  <span className="w-16">risk</span>
+              </div>
+              
+              {selectedPatients.map((id, idx) => {
+                  // Link real clinical data to real AI predictions
+                  const details = tableDetails.find(d => d.patient_id === id) || {};
+                  const pred = aiPredictions.find(p => p.patient_id === id) || {};
+                  
+                  const getVal = (key) => details[key] !== undefined && details[key] !== null ? details[key] : 'N/A';
+                  
+                  return (
+                    <div key={id} className="flex min-w-max text-[12px] p-2 border-b border-slate-800 text-slate-300 gap-4 items-center">
+                        <span className="w-6 text-right text-slate-500 text-[11px]">{idx}</span>
+                        <span className="w-24 font-mono">{id}</span>
+                        <span className="w-12">{details.split || 'TRAIN'}</span>
+                        <span className="w-20 text-right text-white">{getVal('pfi_days')}</span>
+                        <span className="w-24 text-right text-white">{getVal('pfi_event')}</span>
+                        <span className="w-36 text-right text-white font-mono">{pred.median_pfs ? pred.median_pfs.toFixed(4) : 'Loading...'}</span>
+                        <span className="w-20 text-right text-white">{getVal('os_days')}</span>
+                        <span className="w-24 text-right text-white">{getVal('os_event')}</span>
+                        <span className="w-36 text-right text-white font-mono">{pred.median_os ? pred.median_os.toFixed(4) : 'Loading...'}</span>
+                        <span className={`w-16 font-bold ${pred.median_pfs < 1288 ? 'text-[#ff4b4b]' : 'text-emerald-400'}`}>
+                            {pred.median_pfs ? (pred.median_pfs < 1288 ? 'High-risk' : 'Low-risk') : '...'}
+                        </span>
+                    </div>
+                  );
+              })}
             </div>
-            {selectedPatients.map((id, idx) => (
-                <div key={id} className="flex text-sm p-2 border-b border-slate-700/50 text-slate-300">
-                    <span className="w-4 text-slate-500">{idx}</span>
-                    <span className="flex-1">{id}</span>
-                    <span className="w-16">TRAIN</span>
-                    <span className="w-24 text-right text-white">2973</span>
-                    <span className="w-24 text-right text-white">0</span>
-                </div>
-            ))}
         </div>
 
         <h3 className="text-md font-bold text-white mb-4">How to explain this (VC/Pharma talk-track):</h3>

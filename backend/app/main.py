@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import torch
+import math
 import torch.nn as nn
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
@@ -114,10 +115,57 @@ app.add_middleware(
 # ==========================================
 # 5. ENDPOINTS
 # ==========================================
+import pandas as pd
+import torch
+import math
+
 @app.get("/api/patients")
-def get_patient_list():
-    df = app_data["patients_df"]
-    return {"count": len(df), "patients": df["patient_id"].dropna().unique().tolist()}
+def get_all_patients():
+    """Returns a summary list of all patients with their observed clinical data."""
+    # 1. Load the CSV
+    csv_path = BASE_DIR / "data_out" / "luad_features_with_imaging.csv"
+    df = pd.read_csv(csv_path)
+    
+    # 2. Load the checkpoint to get the Train/Val split
+    ckpt_path = BASE_DIR / "models" / "fno_survival_stage2_pfs_os.pt"
+    # Older torch versions don't have weights_only arg, safe fallback
+    try:
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    except TypeError:
+        ckpt = torch.load(ckpt_path, map_location="cpu")
+        
+    train_ids = ckpt.get("train_patient_ids", [])
+    val_ids = ckpt.get("val_patient_ids", [])
+
+    # 3. Build the rich patient list
+    patients_list = []
+    for _, row in df.iterrows():
+        pid = str(row["patient_id"])
+        
+        # Determine Split
+        if pid in val_ids:
+            split = "VAL"
+        elif pid in train_ids:
+            split = "TRAIN"
+        else:
+            split = "UNLABELED"
+            
+        # Safely extract numbers (handling Pandas NaNs so JSON doesn't crash)
+        pfi_days = row.get("pfi_days", 0)
+        pfi_event = row.get("pfi_event", 0)
+        os_days = row.get("os_days", 0)
+        os_event = row.get("os_event", 0)
+
+        patients_list.append({
+            "id": pid,
+            "split": split,
+            "pfi_days": int(pfi_days) if not math.isnan(pfi_days) else None,
+            "pfi_event": int(pfi_event) if not math.isnan(pfi_event) else None,
+            "os_days": int(os_days) if not math.isnan(os_days) else None,
+            "os_event": int(os_event) if not math.isnan(os_event) else None,
+        })
+
+    return {"patients": patients_list}
 
 @app.get("/api/patients/{patient_id}")
 def get_patient_details(patient_id: str):

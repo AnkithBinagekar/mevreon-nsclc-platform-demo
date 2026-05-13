@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search, Download, Maximize2, Eye } from 'lucide-react';
+import { useStore } from '../store/useStore';
 
 export default function PatientCard({ patientId }) {
   const [data, setData] = useState(null);
   const [activeTab, setActiveTab] = useState('Imaging');
   const [evidenceOpen, setEvidenceOpen] = useState(true);
+  const { showScenarios, overrides, setOverride, aiPredictions } = useStore();
+  const [scenarioOpen, setScenarioOpen] = useState(true);
 
   useEffect(() => {
     api.get(`/patients/${patientId}`).then(res => setData(res.data));
@@ -18,17 +21,95 @@ export default function PatientCard({ patientId }) {
     return typeof val === 'number' ? val.toFixed(decimals) : (val || 'N/A');
   };
 
+  const pred = aiPredictions.find(p => p.patient_id === patientId);
+
+  // 1. Advanced Tab Filtering (Perfectly matched to your Streamlit app.py)
   const tabs = [
-    { id: 'Imaging', match: 'tumor_' },
-    { id: 'RNA + signatures', match: 'sig_' },
-    { id: 'Mutations + TMB', match: 'tx_' },
-    { id: 'Clinical', match: 'age' }
+    { id: 'Imaging', filterFn: (k) => k.startsWith('tumor_') || k.startsWith('rad_') },
+    { id: 'RNA + signatures', filterFn: (k) => k.endsWith('_expr') || k.startsWith('sig_') },
+    { id: 'Mutations + TMB', filterFn: (k) => k.startsWith('mut_') || k.includes('tmb_') || k.includes('maf_') },
+    { id: 'Clinical', filterFn: (k) => k.includes('age') || k.includes('ajcc') || k.includes('stage') || k.includes('smoke') || k.includes('gender') || k.includes('sex') || k.includes('pfi_') || k.includes('os_') },
+    { id: 'Biospecimen', filterFn: (k) => k.startsWith('bio_') },
+    { id: 'Treatment', filterFn: (k) => k.startsWith('tx_') },
+    { id: 'Raw profile', filterFn: () => true } // Shows everything
   ];
 
-  const tableData = Object.entries(data).filter(([key]) => key.includes(tabs.find(t => t.id === activeTab).match)).slice(0, 5);
+  // 2. The Crash-Proof Value Renderer
+  const renderValue = (val) => {
+    if (val === null || val === undefined) return 'N/A';
+    if (typeof val === 'number') return val.toFixed(4);
+    if (typeof val === 'object') return JSON.stringify(val); // Prevents the White Screen of Death!
+    return String(val);
+  };
+
+  const activeTabDef = tabs.find(t => t.id === activeTab);
 
   return (
     <div className="text-slate-300">
+      
+      {/* --- THE STREAMLIT SCENARIO TOGGLE PANEL --- */}
+      {showScenarios && (
+        <div className="border border-slate-700 rounded bg-[#1f2937]/40 mb-6 overflow-hidden">
+          <button 
+            onClick={() => setScenarioOpen(!scenarioOpen)}
+            className="w-full flex items-center gap-2 p-3 text-sm text-slate-300 hover:bg-slate-700/50 transition border-b border-slate-700"
+          >
+            {scenarioOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            Scenario toggling controls
+          </button>
+          
+          {scenarioOpen && (
+            <div className="p-6 pt-5">
+              <h4 className="text-white font-bold text-[17px] mb-1">Scenario toggling (what-if)</h4>
+              <p className="text-xs text-slate-400 mb-6">Optional: adjust a few features to simulate a hypothetical change (no retraining).</p>
+
+              <h5 className="text-white font-bold text-[13px] mb-3">Driver mutation flags</h5>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-2 mb-8">
+                {['FGFR', 'KRAS', 'STK11', 'TP53', 'KEAP1', 'CDKN2A'].map(mut => (
+                  <label key={mut} className="flex items-center gap-2 text-slate-300 text-[13px] cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      checked={!!overrides[`mut_${mut}`]} 
+                      onChange={() => setOverride(`mut_${mut}`, !overrides[`mut_${mut}`])} 
+                      className="accent-[#ff4b4b] w-4 h-4 rounded-sm" 
+                    />
+                    {mut}
+                  </label>
+                ))}
+              </div>
+
+              <h5 className="text-white font-bold text-[13px] mb-2">TMB (mut/Mb)</h5>
+              <div className="mb-8 relative pt-6">
+                 <div className="absolute top-0 w-full flex justify-center">
+                    <span className="text-[#ff4b4b] text-[12px] font-mono">{overrides.tmb !== undefined ? overrides.tmb : (data.tmb || 18.7).toFixed(2)}</span>
+                 </div>
+                 <input 
+                   type="range" min="0" max="100" step="0.1" 
+                   value={overrides.tmb !== undefined ? overrides.tmb : (data.tmb || 18.7)} 
+                   onChange={(e) => setOverride('tmb', parseFloat(e.target.value))} 
+                   className="w-full accent-[#ff4b4b]" 
+                 />
+              </div>
+
+              <h5 className="text-white font-bold text-[13px] mb-3">Treatment presence flags</h5>
+              <div className="flex gap-8">
+                {['pharma', 'radiation', 'surgery'].map(tx => (
+                  <label key={tx} className="flex items-center gap-2 text-slate-300 text-[13px] cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      checked={!!overrides[`treat_${tx}`]} 
+                      onChange={() => setOverride(`treat_${tx}`, !overrides[`treat_${tx}`])} 
+                      className="accent-[#ff4b4b] w-4 h-4 rounded-sm" 
+                    />
+                    had {tx}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Streamlit Title */}
       <h3 className="text-xl font-bold text-white mb-6">
         {patientId} • {data.split || "TRAIN"} • <span className="text-slate-300 font-normal">Low-risk</span>
@@ -38,15 +119,21 @@ export default function PatientCard({ patientId }) {
       <div className="flex gap-8 mb-8">
         <div>
           <p className="text-xs text-slate-400 mb-1 font-bold">Pred median PFS</p>
-          <p className="text-4xl text-white">2000 d</p>
+          <p className="text-4xl text-white">
+            {pred ? `${Math.round(pred.median_pfs)} d` : '...'}
+          </p>
         </div>
         <div>
           <p className="text-xs text-slate-400 mb-1 font-bold">Pred median OS</p>
-          <p className="text-4xl text-white">4000 d</p>
+          <p className="text-4xl text-white">
+             {pred ? `${Math.round(pred.median_os)} d` : '...'}
+          </p>
         </div>
         <div>
           <p className="text-xs text-slate-400 mb-1 font-bold">Observed PFS / OS</p>
-          <p className="text-4xl text-white">{getVal('pfi_days', 0)} ...</p>
+          <p className="text-4xl text-white">
+             {getVal('pfi_days', 0)} / {getVal('os_days', 0)} d
+          </p>
         </div>
       </div>
 
@@ -73,29 +160,44 @@ export default function PatientCard({ patientId }) {
         )}
       </div>
 
-      {/* Streamlit Red Tabs */}
-      <div className="flex gap-4 border-b border-slate-700 mb-4 text-sm font-bold">
-        {tabs.map(tab => (
-          <button
-            key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={`pb-2 transition-colors ${activeTab === tab.id ? 'text-red-500 border-b-2 border-red-500' : 'text-slate-400 hover:text-slate-200'}`}
-          >
-            {tab.id}
-          </button>
-        ))}
+      {/* Streamlit Red Tabs & Action Icons */}
+      <div className="flex justify-between items-end border-b border-slate-700 mb-4">
+        <div className="flex gap-4 text-[13px] font-bold overflow-x-auto hide-scrollbar pb-2">
+          {tabs.map(tab => (
+            <button
+              key={tab.id} onClick={() => setActiveTab(tab.id)}
+              className={`whitespace-nowrap transition-colors ${activeTab === tab.id ? 'text-[#ff4b4b]' : 'text-slate-400 hover:text-slate-200'}`}
+            >
+              {tab.id}
+            </button>
+          ))}
+        </div>
+        
+        <div className="flex gap-2 text-slate-400 pb-2 pl-4 shrink-0">
+           <Eye size={14} className="hover:text-white cursor-pointer" />
+           <Download size={14} className="hover:text-white cursor-pointer" />
+           <Search size={14} className="hover:text-white cursor-pointer" />
+           <Maximize2 size={14} className="hover:text-white cursor-pointer" />
+        </div>
       </div>
 
       {/* Streamlit Table */}
-      <div className="border border-slate-700 rounded bg-[#1f2937] overflow-hidden">
-        <div className="flex justify-between p-2 border-b border-slate-700 text-xs text-slate-400 font-bold bg-[#111827]">
-          <span></span><span>value</span>
+      <div className="border border-slate-700 rounded bg-[#111418] overflow-hidden max-h-64 overflow-y-auto custom-scrollbar">
+        <div className="flex p-2 border-b border-slate-700 text-[12px] text-slate-400 font-bold bg-[#1e2329] sticky top-0">
+          <span className="w-1/3"></span>
+          <span className="w-2/3">value</span>
         </div>
-        {tableData.map(([key, value]) => (
-          <div key={key} className="flex justify-between p-3 border-b border-slate-700/50 text-sm">
-            <span className="text-slate-300">{key}</span>
-            <span className="text-white font-mono">{typeof value === 'number' ? value.toFixed(4) : value || '0'}</span>
+        
+        {/* Safe rendering loop! */}
+        {Object.entries(data)
+          .filter(([key]) => activeTabDef.filterFn(key))
+          .map(([key, value]) => (
+          <div key={key} className="flex p-2 border-b border-slate-800 text-[13px]">
+            <span className="w-1/3 text-slate-300 pr-4 truncate" title={key}>{key}</span>
+            <span className="w-2/3 text-white font-mono break-all">{renderValue(value)}</span>
           </div>
         ))}
+        
       </div>
     </div>
   );
