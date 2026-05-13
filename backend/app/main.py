@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from pydantic import BaseModel
 from typing import List, Dict, Optional
 from neuralop.models import FNO
-
+from fastapi.responses import FileResponse
 # ==========================================
 # 1. PATHS & CONFIG
 # ==========================================
@@ -181,3 +181,18 @@ def predict_survival(req: PredictionRequest):
         })
         
     return {"predictions": results}
+
+@app.get("/api/patients/{patient_id}/imaging")
+def get_patient_imaging(patient_id: str):
+    """Serves the raw NIfTI 3D medical imaging file."""
+    # Point directly to your imaging_nifti folder
+    nifti_path = BASE_DIR / "imaging_nifti" / patient_id / "ct.nii.gz"
+    
+    if not nifti_path.exists():
+        raise HTTPException(status_code=404, detail="Imaging data not found.")
+        
+    return FileResponse(
+        path=nifti_path, 
+        media_type="application/gzip", 
+        filename=f"{patient_id}_ct.nii.gz"
+    )
