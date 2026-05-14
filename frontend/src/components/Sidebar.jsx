@@ -34,7 +34,17 @@ return (
       
       {/* Inner fixed-width container prevents content squishing during animation */}
       <div className="w-[85vw] sm:w-[340px] h-full flex flex-col overflow-y-auto custom-scrollbar font-sans text-sm">
-    
+        
+        {/* Streamlit Data / Model Section (With Close Button) */}
+        <div className="p-5 border-b border-slate-700/50">
+          <div className="flex justify-between items-center mb-4">
+          
+            <button onClick={toggleSidebar} className="text-slate-400 hover:text-white transition-colors p-1 rounded-md hover:bg-slate-900">
+              <ChevronLeft size={18} />
+            </button>
+          </div>
+          
+          
 
       {/* Patient Selection Section */}
       <div className="p-5 flex-1 pb-20">
