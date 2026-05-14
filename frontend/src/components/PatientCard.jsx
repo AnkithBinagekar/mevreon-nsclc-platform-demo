@@ -221,6 +221,7 @@ export default function PatientCard({ patientId }) {
           <span className="w-2/3">value</span>
         </div>
         
+
         {/* Safe rendering loop! */}
         {Object.entries(data)
           .filter(([key]) => activeTabDef.filterFn(key))
@@ -230,7 +231,10 @@ export default function PatientCard({ patientId }) {
             <span className="w-2/3 text-white font-mono break-all">{renderValue(value)}</span>
           </div>
         ))}
-        
+        {/* The Disclaimer Note */}
+      <div className="mt-6 text-xs text-slate-500 border-t border-slate-800/50 pt-4 leading-relaxed">
+        Notes: observed times are read from cohort tables. Predicted curves come from the trained Stage-2 model. Scenario toggling is an inference-time what-if (no retraining).
+      </div>
       </div>
     </div>
   );
