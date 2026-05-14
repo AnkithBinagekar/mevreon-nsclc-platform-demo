@@ -181,8 +181,13 @@ export default function PatientCard({ patientId }) {
               <li><strong className="text-white">Imaging:</strong> longest diameter={getVal('tumor_longest_diam_mm')} mm</li>
               <li><strong className="text-white">Omics signature:</strong> proliferation={getVal('sig_proliferation')}</li>
               <li><strong className="text-white">Omics signature:</strong> EMT/invasion={getVal('sig_emt_invasion')}</li>
+              {/* NEW: Added Immune/IFN */}
+              <li><strong className="text-white">Omics signature:</strong> immune/IFN={getVal('sig_immune_ifn')}</li>
               <li><strong className="text-white">Omics signature:</strong> hypoxia={getVal('sig_hypoxia')}</li>
-              <li><strong className="text-white">Genomics:</strong> TMB={getVal('tmb')} mut/Mb</li>
+              {/* NEW: Added Angiogenesis */}
+              <li><strong className="text-white">Omics signature:</strong> angiogenesis/VEGF={getVal('sig_angiogenesis_vegf')}</li>
+              {/* UPDATED: Added the approx symbol to TMB */}
+              <li><strong className="text-white">Genomics:</strong> TMB≈{getVal('tmb')} mut/Mb</li>
             </ul>
           </div>
         )}
