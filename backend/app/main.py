@@ -172,7 +172,17 @@ def get_patient_details(patient_id: str):
     df = app_data["patients_df"]
     patient_data = df[df["patient_id"] == patient_id]
     if patient_data.empty: raise HTTPException(status_code=404, detail="Patient not found.")
-    return patient_data.where(pd.notnull(patient_data), None).iloc[0].to_dict()
+    
+    # 1. Convert to a standard Python dictionary first (escaping Pandas)
+    raw_dict = patient_data.iloc[0].to_dict()
+    
+    # 2. Use a native Python comprehension to scrub the NaNs
+    clean_dict = {
+        k: (None if pd.isna(v) else v) 
+        for k, v in raw_dict.items()
+    }
+
+    return clean_dict
 
 @app.post("/api/predict/survival")
 def predict_survival(req: PredictionRequest):
@@ -202,7 +212,12 @@ def predict_survival(req: PredictionRequest):
         # Prep tensor
         x = row.reindex(feature_cols)
         x = pd.to_numeric(x, errors="coerce").fillna(0.0).values.astype(np.float32)
-        x = (x - ckpt["mu"].reshape(-1)) / ckpt["sd"].reshape(-1)
+        
+        # FIX: Prevent division by zero and scrub any hidden NaNs
+        sd = ckpt["sd"].reshape(-1)
+        x = (x - ckpt["mu"].reshape(-1)) / (sd + 1e-8)
+        x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
+        
         x_t = torch.from_numpy(x).unsqueeze(0).to(DEVICE)
         t_grid = torch.linspace(0, 1, t_steps, device=DEVICE)
         
@@ -215,16 +230,19 @@ def predict_survival(req: PredictionRequest):
         t_days_pfs = np.linspace(0, tmax_pfs, t_steps)
         t_days_os = np.linspace(0, tmax_os, t_steps)
         
+        med_pfs = median_time_from_survival(t_days_pfs, S_pfs)
+        med_os = median_time_from_survival(t_days_os, S_os)
+        
         results.append({
             "patient_id": pid,
-            "median_pfs_days": median_time_from_survival(t_days_pfs, S_pfs),
-            "median_os_days": median_time_from_survival(t_days_os, S_os),
-            # .tolist() is critical here! JSON cannot read raw Numpy arrays
+            "median_pfs_days": med_pfs if not math.isnan(med_pfs) else None,
+            "median_os_days": med_os if not math.isnan(med_os) else None,
             "plot_data": {
                 "pfs_time": t_days_pfs.tolist(),
-                "pfs_survival": S_pfs.tolist(),
+                # FIX: Scrub the final graph arrays before converting to JSON lists
+                "pfs_survival": np.nan_to_num(S_pfs, nan=0.0).tolist(),
                 "os_time": t_days_os.tolist(),
-                "os_survival": S_os.tolist()
+                "os_survival": np.nan_to_num(S_os, nan=0.0).tolist()
             }
         })
         
