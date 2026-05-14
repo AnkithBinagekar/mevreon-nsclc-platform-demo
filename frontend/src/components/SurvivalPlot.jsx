@@ -41,6 +41,16 @@ export default function SurvivalPlot() {
         setAiPredictions(predictions);
         setTableDetails(patientDetails);
 
+// --- NEW: Add dynamic resize listener for Plotly ---
+        const handleResize = () => {
+          if (plotRef.current) {
+            Plotly.Plots.resize(plotRef.current);
+          }
+        };
+        window.addEventListener('resize', handleResize);
+        // Clean up the listener when the component unmounts
+        plotRef.current.__resizeListener = handleResize;
+
         const traces = [];
         
         // Exact blue/orange/green/red color palette from Streamlit
@@ -56,12 +66,15 @@ export default function SurvivalPlot() {
           const predMedian = activeCurveTab === 'PFS' ? p.median_pfs : p.median_os;
           
           // AI Prediction Line
+          // AI Prediction Line
           traces.push({
             x: activeCurveTab === 'PFS' ? p.plot_data.pfs_time : p.plot_data.os_time,
             y: activeCurveTab === 'PFS' ? p.plot_data.pfs_survival : p.plot_data.os_survival,
             type: 'scatter', mode: 'lines',
-            name: `${p.patient_id} (pred median=${predMedian ? Math.round(predMedian) : '...'}d)`,
-            line: { color: color, width: 2 }
+            name: `${p.patient_id}`, // Cleaned up the legend name
+            line: { color: color, width: 3, shape: 'spline' }, // Slightly thicker, smoothed curves
+            // NEW: Human-readable tooltips!
+            hovertemplate: '<b>Day %{x:.0f}</b><br>Survival Prob: %{y:.1%}<extra></extra>' 
           });
 
           // Observed Historical Markers
@@ -85,17 +98,42 @@ export default function SurvivalPlot() {
         // 4. Draw the Plotly canvas
         if (plotRef.current) {
           Plotly.newPlot(plotRef.current, traces, {
-            paper_bgcolor: '#ffffff', // White background exactly like screenshot
-            plot_bgcolor: '#ffffff',
-            font: { color: '#000000', size: 10 },
-            margin: { t: 30, r: 20, l: 40, b: 40 },
-            title: { text: `${activeCurveTab} Survival Forecast (predicted) with Observed Markers`, font: { size: 14 } },
-            xaxis: { title: 'Days', gridcolor: '#eeeeee', zerolinecolor: '#dddddd' },
-            yaxis: { title: 'Survival probability', gridcolor: '#eeeeee', zerolinecolor: '#dddddd', range: [0, 1.05] },
-            legend: { orientation: 'h', y: 0.05, x: 0.05, bgcolor: 'rgba(255,255,255,0.8)', bordercolor: '#ccc', borderwidth: 1 },
+            paper_bgcolor: 'transparent', 
+            plot_bgcolor: 'transparent',
+            font: { color: '#94a3b8', size: 11, family: 'Inter, sans-serif' }, // Tailwind slate-400
+            margin: { t: 40, r: 20, l: 50, b: 50 },
+            title: { 
+              text: `${activeCurveTab} Survival Forecast`, 
+              font: { size: 16, color: '#f8fafc', weight: 'bold' }, // Tailwind slate-50
+              x: 0.05 // Left-align the title
+            },
+            xaxis: { 
+              title: 'Days Post-Treatment', 
+              gridcolor: 'rgba(255,255,255,0.05)', // Extremely faint grid lines
+              zerolinecolor: 'rgba(255,255,255,0.1)' 
+            },
+            yaxis: { 
+              title: 'Survival Probability', 
+              gridcolor: 'rgba(255,255,255,0.05)', 
+              zerolinecolor: 'rgba(255,255,255,0.1)', 
+              range: [0, 1.05],
+              tickformat: '.0%' // Shows 50% instead of 0.5 on the axis
+            },
+            legend: { 
+              orientation: 'h', y: -0.2, x: 0, // Moved legend below the chart
+              bgcolor: 'transparent', 
+              font: { color: '#cbd5e1' }
+            },
+            hovermode: 'x unified' // Shows a beautiful vertical line syncing all curves on hover
           }, { displayModeBar: false, responsive: true });
         }
-    }).catch(err => console.error("Error fetching AI predictions:", err));
+   }).catch(err => console.error("Error fetching AI predictions:", err));
+
+    return () => {
+      if (plotRef.current && plotRef.current.__resizeListener) {
+        window.removeEventListener('resize', plotRef.current.__resizeListener);
+      }
+    };
   }, [selectedPatients, overrides, activeCurveTab]);
 
   if (selectedPatients.length === 0) return null;
@@ -116,9 +154,11 @@ export default function SurvivalPlot() {
         ))}
       </div>
 
-      {/* The White Plotly Box */}
-      <div className="bg-white rounded p-1 mb-4 overflow-hidden border border-slate-600 shadow-xl">
-        <div ref={plotRef} className="w-full h-[400px]"></div>
+      {/* The Sleek Dark Plotly Box */}
+      <div className="bg-[#111418] rounded-xl p-4 mb-4 overflow-hidden border border-slate-700/50 shadow-2xl relative">
+        {/* Optional decorative glow behind the chart */}
+        <div className="absolute top-[-50px] left-[-50px] w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
+        <div ref={plotRef} className="w-full h-[450px] relative z-10"></div>
       </div>
 
       <p className="text-xs text-slate-400 mb-8">

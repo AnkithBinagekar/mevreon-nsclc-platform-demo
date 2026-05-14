@@ -30,10 +30,10 @@ export default function Sidebar() {
   const availablePatients = patients.filter(p => !selectedPatients.includes(p.id));
 
 return (
-    <div className={`h-screen bg-[#1e2329] border-slate-700 flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${sidebarOpen ? 'w-[340px] border-r' : 'w-0 border-r-0'}`}>
+    <div className={`fixed md:relative z-50 h-screen bg-[#1e2329] border-slate-700 flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${sidebarOpen ? 'w-[85vw] sm:w-[340px] border-r shadow-2xl md:shadow-none' : 'w-0 border-r-0'}`}>
       
       {/* Inner fixed-width container prevents content squishing during animation */}
-      <div className="w-[340px] h-full flex flex-col overflow-y-auto custom-scrollbar font-sans text-sm">
+      <div className="w-[85vw] sm:w-[340px] h-full flex flex-col overflow-y-auto custom-scrollbar font-sans text-sm">
         
         {/* Streamlit Data / Model Section (With Close Button) */}
         <div className="p-5 border-b border-slate-700/50">

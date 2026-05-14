@@ -14,7 +14,33 @@ export default function PatientCard({ patientId }) {
     api.get(`/patients/${patientId}`).then(res => setData(res.data));
   }, [patientId]);
 
-  if (!data) return <div className="text-slate-500">Loading {patientId}...</div>;
+  if (!data) return (
+    <div className="animate-pulse w-full">
+      {/* Title Skeleton */}
+      <div className="h-8 bg-slate-800/80 rounded w-3/4 mb-8"></div>
+      
+      {/* Big Metrics Skeleton */}
+      <div className="flex flex-wrap gap-4 md:gap-8 mb-8">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="w-[45%] sm:w-auto">
+            <div className="h-3 bg-slate-800/60 rounded w-20 mb-3"></div>
+            <div className="h-10 bg-slate-800/80 rounded w-28"></div>
+          </div>
+        ))}
+      </div>
+
+      {/* Accordion Skeleton */}
+      <div className="h-12 bg-[#1f2937]/30 rounded w-full mb-8 border border-slate-800"></div>
+
+      {/* Table Skeleton */}
+      <div className="h-64 bg-[#111418]/50 rounded w-full border border-slate-800 overflow-hidden">
+         <div className="h-8 bg-slate-800/40 w-full border-b border-slate-800"></div>
+         {[1, 2, 3, 4, 5].map(i => (
+           <div key={i} className="h-10 bg-transparent w-full border-b border-slate-800/50"></div>
+         ))}
+      </div>
+    </div>
+  );
 
   const getVal = (key, decimals = 2) => {
     const val = data[key];
@@ -64,7 +90,8 @@ export default function PatientCard({ patientId }) {
               <p className="text-xs text-slate-400 mb-6">Optional: adjust a few features to simulate a hypothetical change (no retraining).</p>
 
               <h5 className="text-white font-bold text-[13px] mb-3">Driver mutation flags</h5>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-2 mb-8">
+              {/* Added grid-cols-2 for phones, sm:grid-cols-3 for large phones, md:grid-cols-4 for tablets */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-y-4 gap-x-2 mb-8">
                 {['FGFR', 'KRAS', 'STK11', 'TP53', 'KEAP1', 'CDKN2A'].map(mut => (
                   <label key={mut} className="flex items-center gap-2 text-slate-300 text-[13px] cursor-pointer">
                     <input 
@@ -92,7 +119,8 @@ export default function PatientCard({ patientId }) {
               </div>
 
               <h5 className="text-white font-bold text-[13px] mb-3">Treatment presence flags</h5>
-              <div className="flex gap-8">
+              {/* Added flex-wrap for phones */}
+              <div className="flex flex-wrap gap-4 md:gap-8">
                 {['pharma', 'radiation', 'surgery'].map(tx => (
                   <label key={tx} className="flex items-center gap-2 text-slate-300 text-[13px] cursor-pointer">
                     <input 
@@ -116,22 +144,22 @@ export default function PatientCard({ patientId }) {
       </h3>
 
       {/* Streamlit Big Metrics */}
-      <div className="flex gap-8 mb-8">
-        <div>
-          <p className="text-xs text-slate-400 mb-1 font-bold">Pred median PFS</p>
-          <p className="text-4xl text-white">
+      <div className="flex flex-wrap gap-4 md:gap-8 mb-8">
+        <div className="w-[45%] sm:w-auto">
+          <p className="text-[10px] sm:text-xs text-slate-400 mb-1 font-bold">Pred median PFS</p>
+          <p className="text-2xl sm:text-3xl md:text-4xl text-white">
             {pred ? `${Math.round(pred.median_pfs)} d` : '...'}
           </p>
         </div>
-        <div>
-          <p className="text-xs text-slate-400 mb-1 font-bold">Pred median OS</p>
-          <p className="text-4xl text-white">
+        <div className="w-[45%] sm:w-auto">
+          <p className="text-[10px] sm:text-xs text-slate-400 mb-1 font-bold">Pred median OS</p>
+          <p className="text-2xl sm:text-3xl md:text-4xl text-white">
              {pred ? `${Math.round(pred.median_os)} d` : '...'}
           </p>
         </div>
-        <div>
-          <p className="text-xs text-slate-400 mb-1 font-bold">Observed PFS / OS</p>
-          <p className="text-4xl text-white">
+        <div className="w-full sm:w-auto mt-2 sm:mt-0">
+          <p className="text-[10px] sm:text-xs text-slate-400 mb-1 font-bold">Observed PFS / OS</p>
+          <p className="text-2xl sm:text-3xl md:text-4xl text-white">
              {getVal('pfi_days', 0)} / {getVal('os_days', 0)} d
           </p>
         </div>
