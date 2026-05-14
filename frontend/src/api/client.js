@@ -1,5 +1,10 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: 'http://localhost:8000/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL,
+  headers: {
+    // This exact header tells ngrok to bypass the HTML warning screen!
+    'ngrok-skip-browser-warning': 'true', 
+    'Content-Type': 'application/json'
+  }
 });
