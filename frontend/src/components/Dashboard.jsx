@@ -7,8 +7,7 @@ export default function Dashboard() {
   const { selectedPatients, sidebarOpen, toggleSidebar } = useStore();
 
   return (
-    <main className="flex-1 p-4 md:p-8 overflow-y-auto overflow-x-hidden bg-[#0f172a] w-full relative">
-      
+    <main className="flex-1 p-4 md:p-8 overflow-y-auto overflow-x-hidden bg-transparent w-full relative">
       {/* Mobile Overlay Backdrop (closes sidebar if you click outside on mobile) */}
       {sidebarOpen && (
         <div 
@@ -24,7 +23,7 @@ export default function Dashboard() {
           {!sidebarOpen && (
             <button 
               onClick={toggleSidebar} 
-              className="mt-1 md:mt-1.5 p-2 bg-[#1e2329] border border-slate-700 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 transition-colors shadow-lg shrink-0"
+              className="mt-1 md:mt-1.5 p-2 bg-[#1e2329] border border-slate-950 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 transition-colors shadow-lg shrink-0"
             >
               <Menu size={20} />
             </button>

@@ -39,7 +39,7 @@ return (
         <div className="p-5 border-b border-slate-700/50">
           <div className="flex justify-between items-center mb-4">
             <h3 className="font-bold text-white text-[15px]">Data / Model</h3>
-            <button onClick={toggleSidebar} className="text-slate-400 hover:text-white transition-colors p-1 rounded-md hover:bg-slate-700">
+            <button onClick={toggleSidebar} className="text-slate-400 hover:text-white transition-colors p-1 rounded-md hover:bg-slate-900">
               <ChevronLeft size={18} />
             </button>
           </div>
