@@ -34,29 +34,7 @@ return (
       
       {/* Inner fixed-width container prevents content squishing during animation */}
       <div className="w-[85vw] sm:w-[340px] h-full flex flex-col overflow-y-auto custom-scrollbar font-sans text-sm">
-        
-        {/* Streamlit Data / Model Section (With Close Button) */}
-        <div className="p-5 border-b border-slate-700/50">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="font-bold text-white text-[15px]">Data / Model</h3>
-            <button onClick={toggleSidebar} className="text-slate-400 hover:text-white transition-colors p-1 rounded-md hover:bg-slate-900">
-              <ChevronLeft size={18} />
-            </button>
-          </div>
-          
-          <div className="mb-4">
-          <label className="text-[13px] text-white mb-1.5 block">Features CSV</label>
-          <div className="bg-[#111418] text-slate-300 p-2 rounded border border-slate-700 truncate text-[13px]">
-           D:\Mevreon.ai Internship\nsclc_demo_stage2\data_out\luad_features_with_imaging.csv
-          </div>
-        </div>
-        <div>
-          <label className="text-[13px] text-white mb-1.5 block">Model checkpoint</label>
-          <div className="bg-[#111418] text-slate-300 p-2 rounded border border-slate-700 truncate text-[13px]">
-            D:\Mevreon.ai Internship\nsclc_demo_stage2\models\fno_survival_stage2_pfs_os.pt
-          </div>
-        </div>
-      </div>
+    
 
       {/* Patient Selection Section */}
       <div className="p-5 flex-1 pb-20">
