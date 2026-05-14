@@ -103,7 +103,7 @@ export default function SurvivalPlot() {
             font: { color: '#94a3b8', size: 11, family: 'Inter, sans-serif' }, // Tailwind slate-400
             margin: { t: 40, r: 20, l: 50, b: 50 },
             title: { 
-              text: `${activeCurveTab} Survival Forecast`, 
+              text: `${activeCurveTab} Survival Forecast (predicted) with Observed Markers`, 
               font: { size: 16, color: '#f8fafc', weight: 'bold' }, // Tailwind slate-50
               x: 0.05 // Left-align the title
             },
