@@ -7,7 +7,7 @@ export default function Dashboard() {
   const { selectedPatients, sidebarOpen, toggleSidebar } = useStore();
 
   return (
-    <main className="flex-1 p-4 md:p-8 overflow-y-auto overflow-x-hidden bg-transparent w-full relative">
+    <main className="flex-1 p-3 md:p-5 overflow-y-auto overflow-x-hidden bg-transparent w-full relative">
       {/* Mobile Overlay Backdrop (closes sidebar if you click outside on mobile) */}
       {sidebarOpen && (
         <div 
@@ -44,7 +44,7 @@ export default function Dashboard() {
           </div>
         ) : (
           /* Responsive 2-Column Layout (Stacks on mobile, side-by-side on large desktop) */
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 lg:gap-10">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 lg:gap-6">
             
             {/* Left Column: Patient Card */}
             <div className="xl:col-span-5 space-y-8">

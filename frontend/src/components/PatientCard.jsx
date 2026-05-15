@@ -91,7 +91,7 @@ export default function PatientCard({ patientId }) {
 
               <h5 className="text-white font-bold text-[13px] mb-3">Driver mutation flags</h5>
               {/* Added grid-cols-2 for phones, sm:grid-cols-3 for large phones, md:grid-cols-4 for tablets */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-y-4 gap-x-2 mb-8">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-2 gap-x-2 mb-5">
                 {['FGFR', 'KRAS', 'STK11', 'TP53', 'KEAP1', 'CDKN2A'].map(mut => (
                   <label key={mut} className="flex items-center gap-2 text-slate-300 text-[13px] cursor-pointer">
                     <input 
@@ -144,27 +144,27 @@ export default function PatientCard({ patientId }) {
       </h3>
 
       {/* Streamlit Big Metrics */}
-      <div className="flex flex-wrap gap-4 md:gap-8 mb-8">
+      {/* ✅ NEW: Tighter Metrics Block */}
+      <div className="flex flex-wrap gap-4 md:gap-6 mb-5 border-b border-slate-800/60 pb-5">
         <div className="w-[45%] sm:w-auto">
-          <p className="text-[10px] sm:text-xs text-slate-400 mb-1 font-bold">Pred median PFS</p>
-          <p className="text-2xl sm:text-3xl md:text-4xl text-white">
+          <p className="text-[10px] text-slate-400 mb-0.5 font-semibold uppercase tracking-wider">Pred median PFS</p>
+          <p className="text-2xl sm:text-3xl text-white font-medium tracking-tight">
             {pred ? `${Math.round(pred.median_pfs)} d` : '...'}
           </p>
         </div>
         <div className="w-[45%] sm:w-auto">
-          <p className="text-[10px] sm:text-xs text-slate-400 mb-1 font-bold">Pred median OS</p>
-          <p className="text-2xl sm:text-3xl md:text-4xl text-white">
+          <p className="text-[10px] text-slate-400 mb-0.5 font-semibold uppercase tracking-wider">Pred median OS</p>
+          <p className="text-2xl sm:text-3xl text-white font-medium tracking-tight">
              {pred ? `${Math.round(pred.median_os)} d` : '...'}
           </p>
         </div>
         <div className="w-full sm:w-auto mt-2 sm:mt-0">
-          <p className="text-[10px] sm:text-xs text-slate-400 mb-1 font-bold">Observed PFS / OS</p>
-          <p className="text-2xl sm:text-3xl md:text-4xl text-white">
-             {getVal('pfi_days', 0)} / {getVal('os_days', 0)} d
+          <p className="text-[10px] text-slate-400 mb-0.5 font-semibold uppercase tracking-wider">Observed PFS / OS</p>
+          <p className="text-2xl sm:text-3xl text-white font-medium tracking-tight">
+             {getVal('pfi_days', 0)} / {getVal('os_days', 0)} <span className="text-lg text-slate-500">d</span>
           </p>
         </div>
       </div>
-
       {/* Streamlit Accordion */}
       <div className="border border-slate-700 rounded bg-[#1f2937]/50 mb-8 overflow-hidden">
         <button 
@@ -176,7 +176,7 @@ export default function PatientCard({ patientId }) {
         </button>
         {evidenceOpen && (
           <div className="p-4 pt-0 border-t border-slate-700">
-            <ul className="list-disc pl-5 space-y-3 text-sm mt-4">
+            <ul className="list-disc pl-5 space-y-1.5 text-[13px] mt-3 mb-2 text-slate-300">
               <li><strong className="text-white">Imaging:</strong> tumor volume={getVal('tumor_volume_ml')} mL</li>
               <li><strong className="text-white">Imaging:</strong> longest diameter={getVal('tumor_longest_diam_mm')} mm</li>
               <li><strong className="text-white">Omics signature:</strong> proliferation={getVal('sig_proliferation')}</li>
@@ -226,7 +226,7 @@ export default function PatientCard({ patientId }) {
         {Object.entries(data)
           .filter(([key]) => activeTabDef.filterFn(key))
           .map(([key, value]) => (
-          <div key={key} className="flex p-2 border-b border-slate-800 text-[13px]">
+          <div key={key} className="flex px-2 py-1.5 border-b border-slate-800/50 text-[12px] hover:bg-slate-800/30 transition-colors">
             <span className="w-1/3 text-slate-300 pr-4 truncate" title={key}>{key}</span>
             <span className="w-2/3 text-white font-mono break-all">{renderValue(value)}</span>
           </div>
