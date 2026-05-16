@@ -65,15 +65,13 @@ export default function SurvivalPlot() {
           const obsDays = activeCurveTab === 'PFS' ? details.pfi_days : details.os_days;
           const predMedian = activeCurveTab === 'PFS' ? p.median_pfs : p.median_os;
           
-          // AI Prediction Line
-          // AI Prediction Line
+         // AI Prediction Line
           traces.push({
             x: activeCurveTab === 'PFS' ? p.plot_data.pfs_time : p.plot_data.os_time,
             y: activeCurveTab === 'PFS' ? p.plot_data.pfs_survival : p.plot_data.os_survival,
             type: 'scatter', mode: 'lines',
-            name: `${p.patient_id}`, // Cleaned up the legend name
-            line: { color: color, width: 3, shape: 'spline' }, // Slightly thicker, smoothed curves
-            // NEW: Human-readable tooltips!
+            name: `${p.patient_id} (pred median=${predMedian ? Math.round(predMedian) : '...'}d)`,
+            line: { color: color, width: 3, shape: 'spline' },
             hovertemplate: '<b>Day %{x:.0f}</b><br>Survival Prob: %{y:.1%}<extra></extra>' 
           });
 
