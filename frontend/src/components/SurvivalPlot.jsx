@@ -124,7 +124,7 @@ export default function SurvivalPlot() {
               bgcolor: 'transparent', 
               font: { color: '#cbd5e1' }
             },
-            hovermode: 'x unified',
+          hovermode: 'closest',
             
             // 👇 ADD THIS NEW HOVERLABEL BLOCK 👇
             hoverlabel: {
