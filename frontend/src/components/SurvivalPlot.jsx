@@ -99,19 +99,25 @@ export default function SurvivalPlot() {
             paper_bgcolor: 'transparent', 
             plot_bgcolor: 'transparent',
             font: { color: '#94a3b8', size: 11, family: 'Inter, sans-serif' },
-            margin: { t: 40, r: 20, l: 50, b: 50 },
+            margin: { t: 40, r: 20, l: 60, b: 50 },
             title: { 
               text: `${activeCurveTab} Survival Forecast (predicted) with Observed Markers`, 
               font: { size: 14, color: '#f8fafc', weight: 'bold' }, 
               x: 0.05 
             },
-            xaxis: { 
-              title: 'Days Post-Treatment', 
+           xaxis: { 
+              title: {
+                text: 'Days',
+                font: { size: 14, color: '#94a3b8', weight: 'bold' }
+              },
               gridcolor: 'rgba(255,255,255,0.05)', 
               zerolinecolor: 'rgba(255,255,255,0.1)' 
             },
             yaxis: { 
-              title: 'Survival Probability', 
+              title: {
+                text: 'Survival probability',
+                font: { size: 14, color: '#94a3b8', weight: 'bold' }
+              },
               gridcolor: 'rgba(255,255,255,0.05)', 
               zerolinecolor: 'rgba(255,255,255,0.1)', 
               range: [0, 1.05],
