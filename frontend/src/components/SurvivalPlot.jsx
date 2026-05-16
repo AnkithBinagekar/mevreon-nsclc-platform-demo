@@ -167,21 +167,22 @@ export default function SurvivalPlot() {
 
       {/* Talk Track & Table Section */}
       <div className="mt-8">
-        <h3 className="text-lg font-bold text-white mb-4">Patient comparison</h3>
+       <h3 className="text-lg font-bold text-white mb-4 tracking-tight">Patient comparison</h3>
         
-        <div className="border border-slate-700 rounded bg-[#111418] overflow-hidden mb-8">
+        <div className="border border-slate-800 rounded-lg bg-[#0a0f18] overflow-hidden mb-8 shadow-inner">
             <div className="overflow-x-auto custom-scrollbar">
-              <div className="flex min-w-max text-[11px] text-slate-400 font-bold p-2 border-b border-slate-700 bg-[#1e2329] gap-4">
+              <div className="flex min-w-max text-[10px] text-slate-500 font-bold p-2.5 border-b border-slate-800 bg-[#151b26] gap-4 uppercase tracking-wider">
                   <span className="w-6 text-right">↓</span>
                   <span className="w-24">patient_id</span>
                   <span className="w-12">split</span>
+                  {/* POLISH: Right-Aligned Headers */}
                   <span className="w-20 text-right">obs_pfs_days</span>
                   <span className="w-24 text-right">obs_pfs_event</span>
-                  <span className="w-36 text-right">pred_median_pfs_days</span>
+                  <span className="w-36 text-right">pred_median_pfs</span>
                   <span className="w-20 text-right">obs_os_days</span>
                   <span className="w-24 text-right">obs_os_event</span>
-                  <span className="w-36 text-right">pred_median_os_days</span>
-                  <span className="w-16">risk</span>
+                  <span className="w-36 text-right">pred_median_os</span>
+                  <span className="w-16 ml-4">risk</span>
               </div>
               
               {selectedPatients.map((id, idx) => {
@@ -211,13 +212,6 @@ export default function SurvivalPlot() {
             </div>
         </div>
 
-        <h3 className="text-md font-bold text-white mb-4">How to explain this (VC/Pharma talk-track):</h3>
-        <ul className="list-disc pl-5 space-y-3 text-sm text-slate-300 leading-relaxed">
-          <li>The curves are a <strong>probabilistic forecast</strong> of progression and survival, conditioned on multimodal evidence.</li>
-          <li>The <strong>observed marker</strong> anchors the historical outcome; the model estimates the survival distribution, not a single point.</li>
-          <li>The evidence tabs show <em>why</em> a patient is high/medium/low risk (e.g., tumor burden + immune-cold signatures + driver mutations).</li>
-          <li>In production, this becomes a continuously improving model trained on larger longitudinal + treatment datasets; this demo validates the end-to-end pipeline and UI.</li>
-        </ul>
       </div>
     </div>
   );
