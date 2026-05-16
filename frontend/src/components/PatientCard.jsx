@@ -203,7 +203,7 @@ export default function PatientCard({ patientId }) {
               <li><strong className="text-slate-100">Omics:</strong> immune/IFN = {getVal('sig_immune_ifn')}</li>
               <li><strong className="text-slate-100">Omics:</strong> hypoxia = {getVal('sig_hypoxia')}</li>
               <li><strong className="text-slate-100">Omics:</strong> angiogenesis/VEGF = {getVal('sig_angiogenesis')}</li>
-              <li><strong className="text-slate-100">Genomics:</strong> TMB ≈ {getVal('tmb_score')} mut/Mb</li>
+              <li><strong className="text-slate-100">Genomics:</strong> TMB ≈ {getVal('tmb_mut_mb')} mut/Mb</li>
             </ul>
           </div>
         )}
