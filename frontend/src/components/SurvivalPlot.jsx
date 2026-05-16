@@ -119,10 +119,14 @@ export default function SurvivalPlot() {
               range: [0, 1.05],
               tickformat: '.0%' 
             },
-            legend: { 
-              orientation: 'h', y: -0.2, x: 0, 
-              bgcolor: 'transparent', 
-              font: { color: '#cbd5e1' }
+           legend: { 
+              // Move legend inside the graph area (bottom-right quadrant is usually empty in survival curves)
+              x: 0.55, 
+              y: 0.15, 
+              bgcolor: '#1e293b', // Solid dark background so chart lines don't bleed through the text
+              bordercolor: '#475569', // Subtle gray border like the Streamlit box
+              borderwidth: 1,
+              font: { color: '#f8fafc', size: 11, family: 'Inter, sans-serif' }
             },
           hovermode: 'closest',
             
