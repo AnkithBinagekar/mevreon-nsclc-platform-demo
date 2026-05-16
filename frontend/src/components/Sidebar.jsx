@@ -68,15 +68,20 @@ export default function Sidebar() {
 
           {/* Streamlit Data Table (View Only) - Densified */}
           <div className="border border-slate-800 rounded-md bg-slate-950 overflow-hidden mb-6 shadow-inner">
-            <div className="overflow-x-auto custom-scrollbar">
-              <div className="flex min-w-max text-[10px] text-slate-500 font-bold p-2 border-b border-slate-800 bg-[#151b26] gap-3 uppercase tracking-wider">
+            {/* Combined X and Y overflow into one container */}
+            <div className="overflow-auto max-h-52 custom-scrollbar relative">
+              
+              {/* Sticky Header */}
+              <div className="flex min-w-max text-[10px] text-slate-500 font-bold p-2 border-b border-slate-800 bg-[#151b26] gap-3 uppercase tracking-wider sticky top-0 z-10">
                 <span className="w-6 text-right pr-1"></span>
                 <span className="w-24">patient_id</span>
                 <span className="w-12">split</span>
                 <span className="w-16 text-right">pfi_days</span>
                 <span className="w-16 text-right">pfi_event</span>
               </div>
-              <div className="max-h-48 overflow-y-auto">
+              
+              {/* Table Body (No extra overflow wrappers needed) */}
+              <div>
                 {filteredPatients.map((p, idx) => (
                   <div key={p.id} className="flex min-w-max text-[12px] p-1.5 border-b border-slate-800/50 text-slate-400 gap-3 hover:bg-slate-800/30 transition-colors">
                     <span className="w-6 text-right pr-1 text-slate-600 text-[10px]">{idx}</span>
@@ -87,6 +92,7 @@ export default function Sidebar() {
                   </div>
                 ))}
               </div>
+              
             </div>
           </div>
 
