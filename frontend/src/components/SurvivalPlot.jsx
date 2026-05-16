@@ -100,16 +100,16 @@ export default function SurvivalPlot() {
           Plotly.newPlot(plotRef.current, traces, {
             paper_bgcolor: 'transparent', 
             plot_bgcolor: 'transparent',
-            font: { color: '#94a3b8', size: 11, family: 'Inter, sans-serif' }, // Tailwind slate-400
+            font: { color: '#94a3b8', size: 11, family: 'Inter, sans-serif' },
             margin: { t: 40, r: 20, l: 50, b: 50 },
             title: { 
               text: `${activeCurveTab} Survival Forecast (predicted) with Observed Markers`, 
-              font: { size: 16, color: '#f8fafc', weight: 'bold' }, // Tailwind slate-50
-              x: 0.05 // Left-align the title
+              font: { size: 14, color: '#f8fafc', weight: 'bold' }, 
+              x: 0.05 
             },
             xaxis: { 
               title: 'Days Post-Treatment', 
-              gridcolor: 'rgba(255,255,255,0.05)', // Extremely faint grid lines
+              gridcolor: 'rgba(255,255,255,0.05)', 
               zerolinecolor: 'rgba(255,255,255,0.1)' 
             },
             yaxis: { 
@@ -117,14 +117,27 @@ export default function SurvivalPlot() {
               gridcolor: 'rgba(255,255,255,0.05)', 
               zerolinecolor: 'rgba(255,255,255,0.1)', 
               range: [0, 1.05],
-              tickformat: '.0%' // Shows 50% instead of 0.5 on the axis
+              tickformat: '.0%' 
             },
             legend: { 
-              orientation: 'h', y: -0.2, x: 0, // Moved legend below the chart
+              orientation: 'h', y: -0.2, x: 0, 
               bgcolor: 'transparent', 
               font: { color: '#cbd5e1' }
             },
-            hovermode: 'x unified' // Shows a beautiful vertical line syncing all curves on hover
+            hovermode: 'x unified',
+            
+            // 👇 ADD THIS NEW HOVERLABEL BLOCK 👇
+            hoverlabel: {
+              bgcolor: '#1e293b', // Tailwind slate-800 to match your cards
+              bordercolor: '#334155', // Tailwind slate-700 subtle border
+              font: { 
+                color: '#f8fafc', // Crisp white text
+                family: 'Inter, sans-serif',
+                size: 12
+              }
+            }
+            // 👆 ADD THIS NEW HOVERLABEL BLOCK 👆
+
           }, { displayModeBar: false, responsive: true });
         }
    }).catch(err => console.error("Error fetching AI predictions:", err));
