@@ -34,7 +34,7 @@ export default function Sidebar() {
         
         {/* Header */}
         <div className="p-4 border-b border-slate-800/60 bg-slate-900/50 flex justify-between items-center">
-          <h2 className="text-[12px] font-bold text-slate-300 uppercase tracking-widest">Cohort Selection</h2>
+     
           <button onClick={toggleSidebar} className="text-slate-500 hover:text-white transition-colors p-1 rounded-md hover:bg-slate-800">
             <ChevronLeft size={18} />
           </button>
